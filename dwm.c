@@ -272,6 +272,7 @@ static void togglefakefullscreen(const Arg *arg);
 static void togglefloating(const Arg *arg);
 static void togglefullscreen(const Arg *arg);
 static void togglelayout(const Arg *arg);
+static void placefloatdock(Client *c);
 static void togglefloatdock(const Arg *arg);
 static void tagfloatdock(const Arg *arg);
 static void tagfloatdockfollow(const Arg *arg);
@@ -1616,8 +1617,6 @@ manage(Window w, XWindowAttributes *wa)
 		c->tags = FLOATDOCKBIT;
 		c->mon->tagset[c->mon->seltags] |= FLOATDOCKBIT;
 		c->isfloating = True;
-		c->x = c->mon->wx + (c->mon->ww / 2 - WIDTH(c) / 2);
-		c->y = c->mon->wy + (c->mon->wh / 2 - HEIGHT(c) / 2);
 	}
 
 	wc.border_width = c->bw;
@@ -1627,8 +1626,12 @@ manage(Window w, XWindowAttributes *wa)
 	updatewindowtype(c);
 	updatesizehints(c);
 	updatewmhints(c);
-	c->x = c->mon->mx + (c->mon->mw - WIDTH(c)) / 2;
-	c->y = c->mon->my + (c->mon->mh - HEIGHT(c)) / 2;
+	if (!strcmp(c->name, floatdockname))
+		placefloatdock(c);
+	else {
+		c->x = c->mon->mx + (c->mon->mw - WIDTH(c)) / 2;
+		c->y = c->mon->my + (c->mon->mh - HEIGHT(c)) / 2;
+	}
 	XSelectInput(dpy, w, EnterWindowMask|FocusChangeMask|PropertyChangeMask|StructureNotifyMask);
 	grabbuttons(c, 0);
 	if (!c->isfloating)
@@ -2610,6 +2613,26 @@ togglelayout(const Arg *arg)
 		setlayout(arg);
 }
 
+/* Super+\ dock：按当前屏可用区（去 bar）比例居中 */
+void
+placefloatdock(Client *c)
+{
+	Monitor *dm;
+	int tw, th;
+
+	if (!c)
+		return;
+	dm = c->mon ? c->mon : selmon;
+	if (!dm)
+		return;
+	tw = (int)(dm->ww * floatdockfact) - 2 * c->bw;
+	th = (int)(dm->wh * floatdockfact) - 2 * c->bw;
+	c->w = MAX(1, tw);
+	c->h = MAX(1, th);
+	c->x = dm->wx + (dm->ww - WIDTH(c)) / 2;
+	c->y = dm->wy + (dm->wh - HEIGHT(c)) / 2;
+}
+
 /* Super+\：单实例浮动终端抽屉 */
 void
 togglefloatdock(const Arg *arg)
@@ -2619,9 +2642,15 @@ togglefloatdock(const Arg *arg)
 
 	for (c = selmon->clients; c && !(c->tags & FLOATDOCKBIT); c = c->next);
 	if (c) {
+		int show = !(selmon->tagset[selmon->seltags] & FLOATDOCKBIT);
+
 		selmon->tagset[selmon->seltags] ^= FLOATDOCKBIT;
 		if (!(selmon->tagset[selmon->seltags] & (TAGMASK | HIDDENTAG | FLOATDOCKBIT)))
 			selmon->tagset[selmon->seltags] = 1;
+		if (show) {
+			placefloatdock(c);
+			resizeclient(c, c->x, c->y, c->w, c->h);
+		}
 		focus(NULL);
 		arrange(selmon);
 		if (ISVISIBLE(c)) {
