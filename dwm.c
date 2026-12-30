@@ -234,6 +234,9 @@ static void bstackhoriz(Monitor *m);
 static void monocle(Monitor *m);
 static void motionnotify(XEvent *e);
 static void movemouse(const Arg *arg);
+static void movefloat(const Arg *arg);
+static void movefloatorshiftview(const Arg *arg);
+static void resizefloat(const Arg *arg);
 static Client *nexttiled(Client *c);
 static void propertynotify(XEvent *e);
 static void quit(const Arg *arg);
@@ -1713,6 +1716,89 @@ motionnotify(XEvent *e)
 		focus(NULL);
 	}
 	mon = m;
+}
+
+static int
+floatgeomok(Client *c)
+{
+	if (!c)
+		return 0;
+	if (c->isfullscreen && c->fakefullscreen != 1)
+		return 0;
+	return c->isfloating || !c->mon->lt[c->mon->sellt]->arrange;
+}
+
+static void
+floatgeom(int dx, int dy, int dw, int dh)
+{
+	Client *c = selmon->sel;
+	Monitor *m;
+	int x, y, w, h, step, framew, frameh;
+
+	if (!floatgeomok(c))
+		return;
+
+	m = c->mon;
+	step = snap ? (int)snap : 32;
+	x = c->x + dx * step;
+	y = c->y + dy * step;
+	w = c->w + dw * step;
+	h = c->h + dh * step;
+	if (w < (int)bh)
+		w = bh;
+	if (h < (int)bh)
+		h = bh;
+	framew = w + 2 * c->bw;
+	frameh = h + 2 * c->bw;
+	if (framew > m->ww)
+		w = MAX(m->ww - 2 * c->bw, 1);
+	if (frameh > m->wh)
+		h = MAX(m->wh - 2 * c->bw, 1);
+	framew = w + 2 * c->bw;
+	frameh = h + 2 * c->bw;
+	if (x < m->wx)
+		x = m->wx;
+	if (y < m->wy)
+		y = m->wy;
+	if (x + framew > m->wx + m->ww)
+		x = m->wx + m->ww - framew;
+	if (y + frameh > m->wy + m->wh)
+		y = m->wy + m->wh - frameh;
+	resize(c, x, y, w, h, 1);
+}
+
+void
+movefloat(const Arg *arg)
+{
+	const int *d = arg->v;
+
+	if (!d)
+		return;
+	floatgeom(d[0], d[1], 0, 0);
+}
+
+void
+resizefloat(const Arg *arg)
+{
+	const int *d = arg->v;
+
+	if (!d)
+		return;
+	floatgeom(0, 0, d[0], d[1]);
+}
+
+void
+movefloatorshiftview(const Arg *arg)
+{
+	const int *d = arg->v;
+	Arg shifted;
+
+	if (floatgeomok(selmon->sel) && d) {
+		floatgeom(d[0], d[1], 0, 0);
+		return;
+	}
+	shifted.i = (d && d[0] < 0) ? -1 : +1;
+	shiftviewclients(&shifted);
 }
 
 void

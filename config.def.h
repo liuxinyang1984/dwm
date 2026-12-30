@@ -99,6 +99,15 @@ static const char *rofiruncmd[] = { "rofi-run", NULL };
 
 #include <X11/XF86keysym.h>
 #include "movestack.c"
+/* 浮动窗步进方向：dx, dy 或 dw, dh；实际像素 = 方向 * snap */
+static const int floatmvleft[]  = { -1,  0 };
+static const int floatmvdown[]  = {  0, +1 };
+static const int floatmvup[]    = {  0, -1 };
+static const int floatmvright[] = { +1,  0 };
+static const int floatrsh[]     = { -1,  0 }; /* 变窄 */
+static const int floatrsj[]     = {  0, +1 }; /* 变高 */
+static const int floatrsk[]     = {  0, -1 }; /* 变矮 */
+static const int floatrsl[]     = { +1,  0 }; /* 变宽 */
 static const Key keys[] = {
 	/* modifier                     key        function        argument */
 	/* 多媒体键（各笔记本通用；Mac 在 fnmode=2 时需按 Fn） */
@@ -133,17 +142,25 @@ static const Key keys[] = {
 	{ MODKEY,                       XK_k,      focusstack,     {.i = -1 } },
 	{ MODKEY,                       XK_h,      focusmaster,    {0} }, /* 焦点 → 主区（记原窗） */
 	{ MODKEY,                       XK_l,      focusslave,     {0} }, /* 焦点 → 副区（记原窗） */
-	{ MODKEY|ControlMask,           XK_h,      shiftviewclients, {.i = -1 } }, /* tag 轮循（跳空） */
-	{ MODKEY|ControlMask,           XK_l,      shiftviewclients, {.i = +1 } },
+	{ MODKEY|ControlMask,           XK_h,      movefloatorshiftview, {.v = floatmvleft } }, /* 浮动左移；否则 tag 轮循 */
+	{ MODKEY|ControlMask,           XK_l,      movefloatorshiftview, {.v = floatmvright } }, /* 浮动右移；否则 tag 轮循 */
+	{ MODKEY|ControlMask,           XK_j,      movefloat,      {.v = floatmvdown } },
+	{ MODKEY|ControlMask,           XK_k,      movefloat,      {.v = floatmvup } },
 	{ MODKEY|ShiftMask,             XK_j,      movestack,      {.i = +1 } },
 	{ MODKEY|ShiftMask,             XK_k,      movestack,      {.i = -1 } },
 	{ MODKEY|ShiftMask,             XK_h,      zoom,           {0} }, /* 设为主/切换 */
 	{ MODKEY|ShiftMask,             XK_l,      zoom,           {0} }, /* 同 zoom：主↔副 */
 	{ MODKEY,                       XK_i,      incnmaster,     {.i = +1 } },
 	{ MODKEY,                       XK_d,      incnmaster,     {.i = -1 } },
-	/* 固定 Super+Alt，不依赖 MODKEY（避免 MODKEY=Alt 时叠不成组合键） */
-	{ Mod4Mask|Mod1Mask,            XK_h,      setmfact,       {.f = -0.05} },
-	{ Mod4Mask|Mod1Mask,            XK_l,      setmfact,       {.f = +0.05} },
+	/* Super+Alt：浮动窗改大小；比例改到 Super+Alt+Ctrl */
+	{ MODKEY|Mod1Mask,              XK_h,      resizefloat,    {.v = floatrsh } },
+	{ MODKEY|Mod1Mask,              XK_j,      resizefloat,    {.v = floatrsj } },
+	{ MODKEY|Mod1Mask,              XK_k,      resizefloat,    {.v = floatrsk } },
+	{ MODKEY|Mod1Mask,              XK_l,      resizefloat,    {.v = floatrsl } },
+	{ MODKEY|Mod1Mask|ControlMask,  XK_h,      setmfact,       {.f = -0.05} },
+	{ MODKEY|Mod1Mask|ControlMask,  XK_j,      setmfact,       {.f = -0.05} },
+	{ MODKEY|Mod1Mask|ControlMask,  XK_k,      setmfact,       {.f = +0.05} },
+	{ MODKEY|Mod1Mask|ControlMask,  XK_l,      setmfact,       {.f = +0.05} },
 	{ MODKEY|ShiftMask,             XK_Return, zoom,           {0} }, /* 设为主窗口 */
 	{ MODKEY|ControlMask,           XK_Return, cyclelayout,    {0} }, /* tile/===/TTT 循环 */
 	{ MODKEY,                       XK_Tab,    focusmon,       {.i = +1 } }, /* 屏轮循 */
